@@ -6,3 +6,7 @@ clearml.conf
 .demo/
 poetry.toml
 /data
+/mlflow.db*
+/mlruns/
+/mlartifacts/
+/comparison.csv

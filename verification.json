@@ -1,0 +1,35 @@
+{
+  "experiment_id": "1",
+  "run_id": "4d503316feb44443b759bcf6db132046",
+  "model_uri": "runs:/4d503316feb44443b759bcf6db132046/model",
+  "dataset_id": "0f056aee305d418082bb8b49e903b64f",
+  "dataset_sha256": "724d80b05e39c7a72fe7631de59583c764049137f9d7089b01b5460e212c75c0",
+  "input_columns": [
+    "alcohol",
+    "malic_acid",
+    "ash",
+    "alcalinity_of_ash",
+    "magnesium",
+    "total_phenols",
+    "flavanoids",
+    "nonflavanoid_phenols",
+    "proanthocyanins",
+    "color_intensity",
+    "hue",
+    "od280/od315_of_diluted_wines",
+    "proline"
+  ],
+  "signature": {
+    "inputs": "[{\"type\": \"double\", \"name\": \"alcohol\", \"required\": true}, {\"type\": \"double\", \"name\": \"malic_acid\", \"required\": true}, {\"type\": \"double\", \"name\": \"ash\", \"required\": true}, {\"type\": \"double\", \"name\": \"alcalinity_of_ash\", \"required\": true}, {\"type\": \"double\", \"name\": \"magnesium\", \"required\": true}, {\"type\": \"double\", \"name\": \"total_phenols\", \"required\": true}, {\"type\": \"double\", \"name\": \"flavanoids\", \"required\": true}, {\"type\": \"double\", \"name\": \"nonflavanoid_phenols\", \"required\": true}, {\"type\": \"double\", \"name\": \"proanthocyanins\", \"required\": true}, {\"type\": \"double\", \"name\": \"color_intensity\", \"required\": true}, {\"type\": \"double\", \"name\": \"hue\", \"required\": true}, {\"type\": \"double\", \"name\": \"od280/od315_of_diluted_wines\", \"required\": true}, {\"type\": \"double\", \"name\": \"proline\", \"required\": true}]",
+    "outputs": "[{\"type\": \"tensor\", \"tensor-spec\": {\"dtype\": \"int64\", \"shape\": [-1]}}]",
+    "params": null
+  },
+  "predictions_match": true,
+  "required_logging_present": true,
+  "test_metrics": {
+    "test_accuracy": 0.9444444444444444,
+    "test_precision_weighted": 0.949106449106449,
+    "test_recall_weighted": 0.9444444444444444,
+    "test_f1_weighted": 0.9435246235246235
+  }
+}
