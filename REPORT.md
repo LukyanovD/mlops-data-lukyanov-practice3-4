@@ -107,3 +107,62 @@ SHA-256 `wine.csv` из ClearML `1.1.0` совпал с SHA-256 `wine.csv`, во
 5. **Как доказать, что `2.0.0` создана от базы?** У `IRIS_FEATURES_ID` в графе единственный родитель `BASE_ID`. `WINE_ID` среди предков отсутствует, а в составе скачанной версии только `iris.csv`.
 6. **Что произойдёт без `dvc checkout` после `git switch`?** Git переключит `data.dvc`, а в рабочей папке могут остаться CSV предыдущей версии. `dvc checkout` приводит файлы в соответствие с выбранным метафайлом.
 7. **Когда удобнее каждый инструмент?** DVC удобен для переключения и слияния версий данных вместе с кодом. ClearML Dataset удобен, когда скрипту обучения нужно получить конкретную версию по ID и связать её с результатами эксперимента.
+
+
+## Эксперименты
+
+### Окружение и данные
+
+Использованы Python 3.12.7, MLflow 3.18.1, ClearML 2.4.1 и scikit-learn 1.10.0. Демонстрационный `experiments.ipynb` завершился сообщением `Notebook checks passed.`
+
+Самостоятельная работа выполнена на `wine.csv` из финализированной версии ClearML Dataset `1.1.0`. Перед обучением SHA-256 скачанного файла совпал со значением из практики № 3.
+
+- Dataset ID — `0f056aee305d418082bb8b49e903b64f`
+- SHA-256 — `724d80b05e39c7a72fe7631de59583c764049137f9d7089b01b5460e212c75c0`
+- MLflow Tracking URI — `sqlite:///mlflow.db`
+- Experiment — `miit-mlops-practice-4-lukyanov`, ID `1`
+
+Использован стратифицированный split с долями 60/20/20 и `random_state=42`. После округления получено 106 строк для train, 36 для validation и 36 для test. Все конфигурации использовали одни и те же train и validation.
+
+### Сравнение запусков
+
+Для Logistic Regression использован `Pipeline` со `StandardScaler`. Во всех трёх запусках `solver=lbfgs` и `max_iter=1000`. У всех шести конфигураций `random_state=42`. Таблица получена через `mlflow.search_runs` и отсортирована по validation `f1_weighted`.
+
+| Run ID | Семейство | Основные параметры | Validation F1 weighted | Время обучения, с |
+|---|---|---|---:|---:|
+| `4d503316feb44443b759bcf6db132046` | Random Forest | `max_depth=8`, `n_estimators=200` | 0.972369 | 0.1522 |
+| `43c19c086ff54ab496c99b5deb053285` | Random Forest | `max_depth=2`, `n_estimators=50` | 0.944833 | 0.0378 |
+| `dba64993275b4b6980c390e308a55816` | Random Forest | `max_depth=4`, `n_estimators=100` | 0.944833 | 0.0662 |
+| `36529169a2134793b0c606d203b2ff97` | Logistic Regression | `C=1.0` | 0.943525 | 0.0054 |
+| `a2059c3b486245559e7828f638836e77` | Logistic Regression | `C=0.1` | 0.943525 | 0.0056 |
+| `b9aeddfa19504cc5a7edd2ba302b73b7` | Logistic Regression | `C=0.01` | 0.915785 | 0.0121 |
+
+### Выбор и проверка модели
+
+Выбран Random Forest с `max_depth=8` и `n_estimators=200`. Он получил наивысший validation F1 weighted — `0.972369`. После выбора победителя один раз рассчитаны test-метрики и записаны в тот же run с префиксом `test_`.
+
+Модель загружена по URI `runs:/4d503316feb44443b759bcf6db132046/model`. Она приняла test с исходными именами 13 признаков. Предсказания исходной и загруженной моделей совпали. Проверены signature и полнота логирования. Результат сохранён в [`verification.json`](verification.json) и прикреплён к run.
+
+| Test-метрика | Значение |
+|---|---:|
+| `test_accuracy` | 0.944444 |
+| `test_precision_weighted` | 0.949106 |
+| `test_recall_weighted` | 0.944444 |
+| `test_f1_weighted` | 0.943525 |
+
+### Публикация в ClearML
+
+- Проект — `MIIT/MLOps/practice_4/lukyanov`
+- Task — `wine-best-model`, ID `fcbfc5ad5e0d4510ad488cce16e1e1f2`
+- OutputModel — `wine-random-forest`, ID `50dc5306ed8e457e9c33c3a2e25bc0f6`, статус `Published`
+
+В Task сохранены параметры победителя, validation- и test-метрики, идентификаторы MLflow и ClearML, SHA-256 данных, таблица сравнения, файл модели и результат проверки.
+
+### Запуск в чистом окружении
+
+Требуется Python 3.12. Перед запуском SDK ClearML должен быть подключён к workspace с указанным Dataset ID.
+
+```powershell
+poetry install
+poetry run python run_experiments.py --tracking-uri sqlite:///mlflow.db --dataset-id 0f056aee305d418082bb8b49e903b64f --sha256 724d80b05e39c7a72fe7631de59583c764049137f9d7089b01b5460e212c75c0
+```
