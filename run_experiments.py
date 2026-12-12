@@ -5,11 +5,12 @@ import os
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
+import joblib
+from clearml import Dataset, OutputModel, Task
 
 import mlflow
 import mlflow.sklearn
 import pandas as pd
-from clearml import Dataset
 from mlflow.models import infer_signature
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
@@ -53,15 +54,100 @@ def calculate_metrics(target, predictions):
     }
 
 
+def publish_to_clearml(tracking_uri):
+    verification_path = Path("verification.json")
+    comparison_path = Path("comparison.csv")
+    verification = json.loads(verification_path.read_text(encoding="utf-8"))
+
+    if not verification["predictions_match"] or not verification["required_logging_present"]:
+        raise RuntimeError("Модель не прошла проверку")
+
+    run_id = verification["run_id"]
+    comparison = pd.read_csv(comparison_path)
+    if comparison.iloc[0]["run_id"] != run_id:
+        raise RuntimeError("Таблица сравнения и verification.json относятся к разным запускам")
+
+    mlflow.set_tracking_uri(tracking_uri)
+    run = mlflow.get_run(run_id)
+    model = mlflow.sklearn.load_model(verification["model_uri"])
+    model_path = Path("wine-model.joblib")
+    joblib.dump(model, model_path)
+
+    provenance = {
+        "mlflow_run_id": run_id,
+        "clearml_dataset_id": verification["dataset_id"],
+        "dataset_sha256": verification["dataset_sha256"],
+    }
+
+    task = Task.init(
+        project_name="MIIT/MLOps/practice_4/lukyanov",
+        task_name="wine-best-model",
+        reuse_last_task_id=False,
+        auto_connect_frameworks=False,
+        output_uri=True,
+    )
+
+    try:
+        task.connect(run.data.params, name="model")
+        task.connect(provenance, name="provenance")
+
+        logger = task.get_logger()
+        for name in ("accuracy", "precision_weighted", "recall_weighted", "f1_weighted"):
+            logger.report_single_value(f"validation_{name}", run.data.metrics[name])
+            logger.report_single_value(f"test_{name}", run.data.metrics[f"test_{name}"])
+
+        artifacts = {
+            "verification": verification_path,
+            "comparison": comparison_path,
+            "model": model_path,
+        }
+        for name, path in artifacts.items():
+            uploaded = task.upload_artifact(
+                name, artifact_object=str(path), wait_on_upload=True
+            )
+            if not uploaded:
+                raise RuntimeError(f"Не удалось загрузить артефакт {name}")
+
+        output_model = OutputModel(
+            task=task,
+            framework="scikit-learn",
+            name="wine-random-forest",
+        )
+        output_model.update_labels({"class_0": 0, "class_1": 1, "class_2": 2})
+        for key, value in provenance.items():
+            output_model.set_metadata(key=key, value=value, v_type="str")
+
+        output_model.update_weights(
+            weights_filename=str(model_path),
+            auto_delete_file=False,
+            async_enable=False,
+        )
+        output_model.publish()
+
+        print(f"ClearML Task ID: {task.id}")
+        print(f"ClearML Model ID: {output_model.id}")
+    finally:
+        task.close()
+
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dataset-id", required=True)
-    parser.add_argument("--sha256", required=True, type=str.lower)
+    parser.add_argument("--dataset-id")
+    parser.add_argument("--sha256", type=str.lower)
     parser.add_argument(
         "--tracking-uri",
         default=os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db"),
     )
+    parser.add_argument("--publish-clearml", action="store_true")
     args = parser.parse_args()
+
+    if args.publish_clearml:
+        publish_to_clearml(args.tracking_uri)
+        return
+
+    if not args.dataset_id or not args.sha256:
+        parser.error("Для обучения нужны --dataset-id и --sha256")
 
     data = load_data(args.dataset_id, args.sha256)
     X = data.drop(columns="target")

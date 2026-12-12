@@ -10,3 +10,4 @@ poetry.toml
 /mlruns/
 /mlartifacts/
 /comparison.csv
+/wine-model.joblib
